@@ -126,12 +126,28 @@ jobs:
             throw 'Mesin sinkron dist-agen/sinkron-agen.exe tidak terbentuk.'
           }
           # Mesin sinkron harus benar-benar bisa jalan; tanpa
-          # argumen ia menjawab petunjuk pemakaian.
+          # argumen ia menjawab petunjuk pemakaian lalu keluar
+          # dengan kode 2. Kode keluar bukan nol itu memang
+          # jawaban yang diharapkan di sini, bukan kegagalan
+          # langkah, jadi tangkap jawabannya tanpa membiarkan
+          # PowerShell menghentikan langkah, periksa isi
+          # jawabannya, lalu nolkan lagi kode keluar terakhir
+          # supaya pembungkus langkah tidak ikut gagal.
+          $galatSebelumnya = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          $PSNativeCommandUseErrorActionPreference = $false
           $jawaban = & $berkasAgen 2>&1 | Out-String
+          $kodeKeluar = $LASTEXITCODE
+          $ErrorActionPreference = $galatSebelumnya
+          $global:LASTEXITCODE = 0
           Write-Host $jawaban
           if ($jawaban -notmatch 'Pemakaian: sinkron-agen') {
             throw 'Mesin sinkron tidak menjawab petunjuk pemakaian.'
           }
+          if ($kodeKeluar -ne 2) {
+            throw "Mesin sinkron keluar dengan kode $kodeKeluar, diharapkan 2 untuk jawaban pemakaian."
+          }
+          Write-Host 'Mesin sinkron terperiksa bisa jalan.'
           New-Item -ItemType Directory -Force $folderBinaries | Out-Null
           Copy-Item $berkasAgen $berkasPendamping -Force
           if (-not (Test-Path $berkasPendamping)) {
