@@ -861,17 +861,61 @@ struct SelesaiAgen {
     ringkasan: Vec<String>,
 }
 
+/// Calon lokasi exe pendamping mesin sinkron. Pemasang NSIS
+/// per pengguna menaruhnya di samping aplikasi, tetapi nama
+/// berkasnya bisa tetap membawa akhiran arsitektur dan
+/// foldernya bisa bergeser (mis. jalan dari pintasan lama),
+/// jadi semua kemungkinan itu dicari berurutan.
+fn calon_program_agen() -> Vec<PathBuf> {
+    let nama: Vec<&str> = if cfg!(windows) {
+        vec!["sinkron-agen.exe", "sinkron-agen-x86_64-pc-windows-msvc.exe"]
+    } else {
+        vec!["sinkron-agen", "sinkron-agen-x86_64-unknown-linux-gnu"]
+    };
+    let mut dasar: Vec<PathBuf> = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(folder) = exe.parent() {
+            dasar.push(folder.to_path_buf());
+            if let Some(induk) = folder.parent() {
+                dasar.push(induk.to_path_buf());
+            }
+        }
+    }
+    // Folder pemasangan per pengguna yang lazim, untuk berjaga
+    // bila aplikasi dijalankan dari salinan di tempat lain.
+    for penanda in ["LOCALAPPDATA", "APPDATA"] {
+        if let Ok(akar) = std::env::var(penanda) {
+            dasar.push(PathBuf::from(&akar).join("Sinkron MySchool"));
+            dasar.push(PathBuf::from(&akar).join("Programs").join("Sinkron MySchool"));
+        }
+    }
+    let mut calon: Vec<PathBuf> = Vec::new();
+    for folder in dasar {
+        for n in &nama {
+            calon.push(folder.join(n));
+            calon.push(folder.join("binaries").join(n));
+        }
+    }
+    // Buang duplikat tanpa mengubah urutan: folder aplikasi
+    // sendiri selalu dicoba lebih dulu daripada folder lain.
+    let mut unik: Vec<PathBuf> = Vec::new();
+    for c in calon {
+        if !unik.contains(&c) {
+            unik.push(c);
+        }
+    }
+    unik
+}
+
 /// Program agen: exe pendamping di samping aplikasi (bentuk
 /// terpasang). Bila tidak ada (pengembangan), jalankan berkas
 /// Python-nya langsung dari folder `agen/`.
 fn program_agen(mode: &str) -> Result<(String, Vec<String>), String> {
-    let nama_exe = if cfg!(windows) { "sinkron-agen.exe" } else { "sinkron-agen" };
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(folder) = exe.parent() {
-            let pendamping = folder.join(nama_exe);
-            if pendamping.is_file() {
-                return Ok((pendamping.to_string_lossy().into_owned(), vec![mode.into()]));
-            }
+    for pendamping in calon_program_agen() {
+        let ada = pendamping.is_file()
+            && std::fs::metadata(&pendamping).map(|m| m.len() > 0).unwrap_or(false);
+        if ada {
+            return Ok((pendamping.to_string_lossy().into_owned(), vec![mode.into()]));
         }
     }
     // Pengembangan: cari agen/agen_main.py dari folder kerja dan
@@ -906,7 +950,13 @@ fn program_agen(mode: &str) -> Result<(String, Vec<String>), String> {
             return Ok((python.into(), argumen));
         }
     }
-    Err("Mesin sinkron (sinkron-agen.exe) tidak ditemukan di samping aplikasi. Pasang ulang aplikasi dari pemasang resminya.".into())
+    let folder_aplikasi = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|f| f.to_string_lossy().into_owned()))
+        .unwrap_or_else(|| "folder aplikasi".into());
+    Err(format!(
+        "Mesin sinkron (sinkron-agen.exe) tidak ditemukan di samping aplikasi ({folder_aplikasi}). Pasang ulang aplikasi dari pemasang resminya di halaman Releases, jangan menjalankan berkas aplikasi sendirian."
+    ))
 }
 
 fn baris_ringkasan(baris: &str) -> bool {
@@ -1170,6 +1220,14 @@ mod tests {
         std::env::set_var("ARKAS_UJI_FOLDER", "C:\\DataUji");
         let jalur = kembangkan_lokasi("%ARKAS_UJI_FOLDER%\\Arkas\\arkas.db");
         assert_eq!(jalur, PathBuf::from("C:\\DataUji\\Arkas\\arkas.db"));
+    }
+
+    #[test]
+    fn calon_program_agen_mencakup_nama_pendamping() {
+        let calon = calon_program_agen();
+        assert!(calon.iter().any(|c| {
+            c.file_name().map(|n| n.to_string_lossy().starts_with("sinkron-agen")).unwrap_or(false)
+        }));
     }
 
     #[test]

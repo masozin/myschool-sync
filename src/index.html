@@ -7,7 +7,37 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div class="app">
+<!-- ── Halaman login operator (tampil pertama) ───────────── -->
+<div class="layar-login" id="layar-login">
+  <div class="kartu-login">
+    <div class="merek-login">
+      <span class="merek-ikon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </span>
+      <span>
+        <strong>Sinkron MySchool</strong>
+        <small>Dapodik &amp; ARKAS</small>
+      </span>
+    </div>
+    <h1>Masuk sebagai Operator</h1>
+    <p class="subjudul">Masuk memakai akun operator MySchool. Sekolah dikenali server dari akun itu; token sinkron dan sandi ARKAS diambil aplikasi dari server.</p>
+    <div class="pilihan-tujuan" role="radiogroup" aria-label="Tujuan">
+      <label><input type="radio" name="masuk-tujuan" value="hosting"> Hosting</label>
+      <label><input type="radio" name="masuk-tujuan" value="lokal"> Lokal</label>
+    </div>
+    <label class="isian"><span>Alamat MySchool</span>
+      <input type="text" id="masuk-url" placeholder="https://myschool.ozinsq.my.id"></label>
+    <label class="isian"><span>Email atau NIP operator</span>
+      <input type="text" id="masuk-user" autocomplete="username" placeholder="Email atau NIP akun operator"></label>
+    <label class="isian"><span>Kata sandi MySchool</span>
+      <input type="password" id="masuk-sandi" autocomplete="current-password" placeholder="Kata sandi akun operator"></label>
+    <p class="galat-login" id="masuk-galat" hidden></p>
+    <button class="tombol utama besar tombol-masuk" id="tombol-masuk" type="button">Masuk</button>
+    <button class="tautan" id="tautan-jalan-lama" type="button">Server bermasalah? Masuk dengan jalan lama (token manual)</button>
+  </div>
+</div>
+
+<div class="app" id="app">
   <aside class="samping">
     <div class="merek">
       <span class="merek-ikon" aria-hidden="true">
@@ -39,6 +69,7 @@
     <div class="samping-kaki">
       <span id="label-operator">Belum masuk sebagai operator</span>
       <span id="label-tujuan">Tujuan: Hosting</span>
+      <button class="tombol-masuk-lagi" id="tombol-masuk-lagi" type="button" hidden>Masuk sebagai operator</button>
       <small>Versi 0.1.0</small>
     </div>
   </aside>
@@ -215,7 +246,7 @@
 <div class="modal-latar" id="modal-sandi" hidden>
   <div class="modal">
     <h2>Kata Sandi ARKAS</h2>
-    <p class="redup">Belum masuk sebagai operator, jadi sandi database ARKAS belum bisa diambil dari server. Ketik sandinya untuk kali ini saja, atau batal lalu masuk dulu di Pengaturan.</p>
+    <p class="redup">Belum masuk sebagai operator, jadi sandi database ARKAS belum bisa diambil dari server. Ketik sandinya untuk kali ini saja, atau batal lalu masuk dulu sebagai operator.</p>
     <label class="isian"><span>Kata sandi database ARKAS</span>
       <input type="password" id="modal-sandi-isian" autocomplete="off"></label>
     <div class="tombol-baris kanan">

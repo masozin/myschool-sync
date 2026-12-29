@@ -16,8 +16,14 @@ Mesin sinkronnya sama persis dengan aplikasi lama (folder
 lama (`%APPDATA%\SinkronMySchool\settings.json`), jadi
 pengaturan lama langsung terbawa.
 
-Operator masuk memakai akun MySchool-nya sendiri di
-Pengaturan. Server mengenali sekolahnya dari akun itu, jadi
+Saat aplikasi dibuka, halaman login operator tampil
+pertama seperti aplikasi Android; sesudah masuk baru
+Beranda terbuka. Sesi yang masih sah tidak perlu login
+ulang, dan tombol Keluar mengembalikan ke halaman login.
+Di halaman login ada tautan kecil jalan lama (token
+manual tersimpan) untuk berjaga bila server bermasalah.
+Operator masuk memakai akun MySchool-nya sendiri. Server
+mengenali sekolahnya dari akun itu, jadi
 token sinkron tidak dimasukkan manual lagi. Sandi database
 ARKAS juga tidak diketik operator dan tidak disimpan di
 komputer ini: Admin mengisinya sekali di MySchool
@@ -46,12 +52,11 @@ tidak mengubah apa pun di sana.
 2. Klik dua kali berkasnya, ikuti pemasang sampai selesai.
    Tidak perlu memasang Python atau membuka terminal.
 3. Buka **Sinkron MySchool** dari menu Start atau ikon desktop.
-4. Pertama kali, buka **Pengaturan**, periksa alamatnya,
-   lalu masuk memakai email/NIP dan kata sandi akun operator
-   MySchool. Nama operator dan sekolahnya tampil bila
-   berhasil, dan berkas database ARKAS dicari sendiri dari
-   lokasi yang ditentukan Admin. Tekan **Simpan Pengaturan**
-   bila ada yang diubah.
+4. Halaman login tampil pertama. Periksa tujuan dan
+   alamatnya, lalu masuk memakai email/NIP dan kata sandi
+   akun operator MySchool. Nama operator dan sekolahnya
+   tampil bila berhasil, dan berkas database ARKAS dicari
+   sendiri dari lokasi yang ditentukan Admin.
 5. Kembali ke **Beranda**, tekan **Sinkron Sekarang**.
    Kemajuan tampil langkah demi langkah; hasil akhirnya
    diringkas di layar, catatan rincinya bisa dibuka bila perlu.
@@ -64,6 +69,11 @@ Catatan:
 - Sandi database ARKAS diambil dari server sesudah operator
   login, jadi tidak ditanyakan lagi. Bila belum login, jalan
   lama tetap ada: sandi ditanyakan manual untuk sesi itu.
+- Pemasang selalu menyertakan mesin sinkron
+  `sinkron-agen.exe` di samping aplikasi, dan pembangunan
+  otomatis memeriksa isi pemasang sebelum menerbitkannya.
+  Jangan menjalankan berkas aplikasi sendirian di luar hasil
+  pemasangan.
 - Bila Windows menampilkan peringatan SmartScreen ("Windows
   protected your PC"), klik **More info** lalu **Run anyway**.
   Itu karena pemasangnya belum ditandatangani sertifikat;

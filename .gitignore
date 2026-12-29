@@ -3,12 +3,12 @@ node_modules/
 src-tauri/target/
 src-tauri/binaries/*.exe
 dist/
+*.zip
 
 # Pengaturan & rahasia — jangan pernah di-commit
 settings.json
 riwayat.json
 .env
-.zip
 agen/.env
 agen/data/
 

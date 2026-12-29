@@ -13,6 +13,7 @@ let berjalan = false;
 let antrean = []; // pekerjaan berikutnya (Sinkron Sekarang)
 let mulaiPada = 0;
 let pewaktu = null;
+let modeLama = false; // masuk lewat jalan lama dari halaman login
 
 const NAMA_PERINTAH = {
   sinkron: "Sinkron Data",
@@ -147,7 +148,11 @@ function tampilkanPengaturan(p) {
   // Isian rahasia selalu dikosongkan sesudah dimuat/disimpan.
   $("atur-token-dapodik").value = "";
   $("hapus-token-dapodik").checked = false;
+  $$('input[name="masuk-tujuan"]').forEach((r) => (r.checked = r.value === p.tujuan));
+  $("masuk-url").value = p.tujuan === "lokal" ? p.url_lokal : p.url_hosting;
+  if (p.user_name) $("masuk-user").value = p.user_name;
   tampilkanLogin(p);
+  perbaruiLayarLogin();
 }
 
 function tampilkanLogin(p) {
@@ -167,7 +172,7 @@ function tampilkanLogin(p) {
   $("login-sandi").value = "";
   $("arkas-sandi-keterangan").textContent = masuk
     ? "Sandi database ARKAS diambil aplikasi dari MySchool, jadi tidak perlu diketik dan tidak disimpan di komputer ini."
-    : "Masuk dulu sebagai operator di Pengaturan supaya sandi database ARKAS diambil dari MySchool. Tanpa masuk, sandi akan ditanyakan manual (jalan lama).";
+    : "Masuk dulu sebagai operator supaya sandi database ARKAS diambil dari MySchool. Tanpa masuk, sandi akan ditanyakan manual (jalan lama).";
   const lokasiServer = p.arkas_lokasi_server || [];
   const keteranganLokasi = masuk
     ? (lokasiServer.length
@@ -179,27 +184,97 @@ function tampilkanLogin(p) {
   $("atur-arkas-lokasi-keterangan").textContent = keteranganLokasi;
 }
 
-$("tombol-login").addEventListener("click", async () => {
-  const userName = $("login-user").value.trim();
-  const password = $("login-sandi").value;
+// ── Halaman login (tampil pertama, seperti Android) ──────────
+// Belum masuk dan tidak memilih jalan lama: halaman login
+// menutupi aplikasi. Sesi yang masih tersimpan langsung
+// masuk Beranda tanpa login ulang. Keluar kembali ke sini.
+function perbaruiLayarLogin() {
+  const masuk = !!(pengaturan && pengaturan.sudah_login);
+  const tampil = !masuk && !modeLama;
+  $("layar-login").hidden = !tampil;
+  $("tombol-masuk-lagi").hidden = masuk || !modeLama;
+  try { $("app").inert = tampil; } catch (e) { /* peramban lama */ }
+  if (tampil) {
+    ($("masuk-user").value ? $("masuk-sandi") : $("masuk-user")).focus();
+  }
+}
+
+$$('input[name="masuk-tujuan"]').forEach((radio) => {
+  radio.addEventListener("change", () => {
+    if (!pengaturan) return;
+    // Simpan alamat yang sedang diketik ke tujuan sebelumnya,
+    // lalu tampilkan alamat tujuan yang baru dipilih.
+    if (pengaturan.tujuan === "lokal") pengaturan.url_lokal = $("masuk-url").value;
+    else pengaturan.url_hosting = $("masuk-url").value;
+    pengaturan.tujuan = radio.value;
+    $("masuk-url").value =
+      radio.value === "lokal" ? pengaturan.url_lokal : pengaturan.url_hosting;
+  });
+});
+
+async function masukOperator(userName, password, tombol, galatEl) {
   if (!userName || !password) {
-    toast("Isi email/NIP dan kata sandi operator dulu.", "gagal");
+    const pesan = "Isi email/NIP dan kata sandi operator dulu.";
+    if (galatEl) { galatEl.textContent = pesan; galatEl.hidden = false; }
+    toast(pesan, "gagal");
     return;
   }
-  $("tombol-login").disabled = true;
+  const dariLayarLogin = !$("layar-login").hidden;
+  tombol.disabled = true;
+  if (galatEl) galatEl.hidden = true;
   try {
     // Alamat dan pilihan tujuan yang baru diubah ikut
     // tersimpan dulu, supaya login menuju tujuan yang tampil.
     await simpanPengaturan();
     tampilkanPengaturan(await panggil("login_operator", { userName, password }));
+    modeLama = false;
+    perbaruiLayarLogin();
+    if (dariLayarLogin) bukaHalaman("beranda");
     toast("Berhasil masuk sebagai operator.", "sukses");
   } catch (e) {
+    if (galatEl) { galatEl.textContent = String(e); galatEl.hidden = false; }
     toast(String(e), "gagal");
   } finally {
-    $("tombol-login").disabled = false;
+    tombol.disabled = false;
     $("login-sandi").value = "";
+    $("masuk-sandi").value = "";
   }
+}
+
+$("tombol-masuk").addEventListener("click", () => {
+  // Pilihan tujuan dan alamat halaman login diteruskan ke
+  // isian Pengaturan sebelum disimpan dan dipakai login.
+  const tujuan = document.querySelector('input[name="masuk-tujuan"]:checked');
+  if (tujuan) {
+    $$('input[name="tujuan"]').forEach((r) => (r.checked = r.value === tujuan.value));
+    if (tujuan.value === "lokal") $("atur-url-lokal").value = $("masuk-url").value;
+    else $("atur-url-hosting").value = $("masuk-url").value;
+  }
+  masukOperator($("masuk-user").value.trim(), $("masuk-sandi").value,
+    $("tombol-masuk"), $("masuk-galat"));
 });
+$("masuk-sandi").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") $("tombol-masuk").click();
+});
+$("masuk-user").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") $("masuk-sandi").focus();
+});
+
+$("tautan-jalan-lama").addEventListener("click", () => {
+  modeLama = true;
+  perbaruiLayarLogin();
+  bukaHalaman("beranda");
+  toast("Jalan lama: token manual tersimpan yang dipakai. Masuk sebagai operator kapan pun dari menu samping.");
+});
+$("tombol-masuk-lagi").addEventListener("click", () => {
+  modeLama = false;
+  perbaruiLayarLogin();
+});
+
+$("tombol-login").addEventListener("click", () =>
+  masukOperator($("login-user").value.trim(), $("login-sandi").value,
+    $("tombol-login"), null)
+);
 $("login-sandi").addEventListener("keydown", (e) => {
   if (e.key === "Enter") $("tombol-login").click();
 });
@@ -207,7 +282,9 @@ $("login-sandi").addEventListener("keydown", (e) => {
 $("tombol-keluar").addEventListener("click", async () => {
   $("tombol-keluar").disabled = true;
   try {
+    modeLama = false;
     tampilkanPengaturan(await panggil("keluar_operator"));
+    perbaruiLayarLogin();
     toast("Sudah keluar. Sesi perangkat ini dicabut.", "sukses");
   } catch (e) {
     toast(String(e), "gagal");
@@ -478,6 +555,7 @@ $("tombol-sinkron-semua").addEventListener("click", async () => {
     tampilkanPengaturan(await panggil("muat_pengaturan"));
   } catch (e) {
     toast("Pengaturan tidak bisa dimuat: " + e, "gagal");
+    perbaruiLayarLogin();
   }
   muatBeranda();
   if (demo) toast("Mode contoh di peramban — data dan sinkronnya pura-pura.");
