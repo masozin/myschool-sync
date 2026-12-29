@@ -23,7 +23,8 @@ tidak mengubah apa pun di sana.
 
 ## Memasang (untuk operator)
 
-1. Unduh berkas pemasang `Sinkron MySchool_..._x64-setup.exe`.
+1. Unduh berkas pemasang `Sinkron MySchool_..._x64-setup.exe`
+   dari rilis terbaru di halaman **Releases** repo ini.
 2. Klik dua kali berkasnya, ikuti pemasang sampai selesai.
    Tidak perlu memasang Python atau membuka terminal.
 3. Buka **Sinkron MySchool** dari menu Start atau ikon desktop.
@@ -48,22 +49,32 @@ Catatan:
   Itu karena pemasangnya belum ditandatangani sertifikat;
   berkasnya berasal dari repo ini sendiri.
 
-## Membangun pemasang (lewat GitHub, tanpa komputer Windows khusus)
+## Membangun pemasang (otomatis, lewat GitHub)
 
-Pemasang Windows dibangun otomatis oleh GitHub Actions:
+Tidak ada langkah manual. Setiap push ke cabang `main`,
+GitHub membangun pemasang Windows-nya sendiri, lalu
+menerbitkannya sebagai **Release**:
 
-1. Dorong (push) kode ke repo ini.
-2. Buka repo di GitHub, masuk tab **Actions**.
-3. Pilih **Bangun Pemasang Windows**, tekan **Run workflow**,
-   lalu tombol hijau **Run workflow**.
-4. Tunggu sampai tandanya hijau (beberapa menit), buka hasil
-   jalannya, unduh artefak **SinkronMySchool-Windows**.
-5. Di dalamnya ada berkas pemasang
-   `Sinkron MySchool_..._x64-setup.exe` — itu yang dibagikan
-   ke operator.
+1. Dorong (push) kode ke `main`.
+2. Tunggu beberapa menit sampai pembangunan selesai
+   (kemajuannya bisa dilihat di tab **Actions**, tetapi
+   tidak wajib dibuka).
+3. Buka halaman **Releases** repo ini, rilis paling atas
+   adalah yang terbaru.
+4. Unduh berkas `Sinkron MySchool_..._x64-setup.exe`
+   dari rilis itu — itu yang dibagikan ke operator.
 
-Mendorong tag versi (mis. `v0.1.0`) juga menjalankan
-pembangunan yang sama.
+Nomor versi naik sendiri mengikuti nomor pembangunan
+(mis. pembangunan ke-3 menjadi versi 0.1.3), jadi tiap
+rilis berbeda dan rilis lama tetap tersimpan untuk
+cadangan. Nama berkas pemasang dan tulisan versi di
+aplikasi mengikuti nomor itu.
+
+Pembangunan juga bisa dijalankan manual dari tab
+**Actions** (**Bangun Pemasang Windows** → **Run
+workflow**), atau dengan mendorong tag versi
+(mis. `v0.2.0`) bila ingin nomor versi tertentu;
+hasilnya sama-sama terbit sebagai Release.
 
 ## Membangun di komputer Windows sendiri (untuk pengembangan)
 

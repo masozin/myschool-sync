@@ -2,13 +2,35 @@ name: Bangun Pemasang Windows
 
 # Membangun pemasang Windows (NSIS) di komputer GitHub, karena
 # pemasang Windows tidak bisa dibangun dari Linux/macOS.
-# Jalankan manual dari tab Actions, atau dorong tag versi (v0.1.0).
+#
+# Berjalan sendiri setiap push ke main. Hasilnya diterbitkan
+# sebagai GitHub Release, jadi pemasangnya bisa diunduh langsung
+# dari halaman Releases repo ini, tanpa membuka tab Actions.
+# Bisa juga dijalankan manual dari tab Actions, atau dengan
+# mendorong tag versi (v0.2.0).
+#
+# Nomor versi naik sendiri mengikuti nomor pembangunan, mis.
+# pembangunan ke-3 menjadi versi 0.1.3, jadi tiap rilis berbeda
+# dan tidak tertimpa rilis sebelumnya. Bila didorong tag versi,
+# versi dan nama rilisnya mengikuti tag itu.
 
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     tags:
       - "v*"
+
+# Izin membuat Release dan tag rilisnya.
+permissions:
+  contents: write
+
+# Pembangunan yang lebih baru membatalkan yang masih berjalan
+# untuk cabang yang sama, supaya rilis terakhir yang menang.
+concurrency:
+  group: bangun-windows-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   bangun:
@@ -16,6 +38,32 @@ jobs:
     steps:
       - name: Ambil kode
         uses: actions/checkout@v4
+
+      - name: Tentukan nomor versi
+        id: versi
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $versi = $env:GITHUB_REF -replace "^refs/tags/v", ""
+          } else {
+            $versi = "0.1.$env:GITHUB_RUN_NUMBER"
+          }
+          $tanggal = Get-Date -Format "yyyy-MM-dd"
+          "versi=$versi" >> $env:GITHUB_OUTPUT
+          "tag=v$versi" >> $env:GITHUB_OUTPUT
+          "tanggal=$tanggal" >> $env:GITHUB_OUTPUT
+          Write-Host "Versi pembangunan ini: $versi (tag v$versi, $tanggal)"
+
+          # Samakan versi di konfigurasi aplikasi dan tampilan,
+          # supaya nama berkas pemasang dan tulisan versi di
+          # aplikasi mengikuti nomor pembangunan ini.
+          $conf = Get-Content -Raw src-tauri/tauri.conf.json
+          $conf = $conf -replace '"version":\s*"[^"]+"', "`"version`": `"$versi`""
+          Set-Content -NoNewline src-tauri/tauri.conf.json $conf
+
+          $tampilan = Get-Content -Raw src/index.html
+          $tampilan = $tampilan -replace 'Versi [0-9]+\.[0-9]+\.[0-9]+', "Versi $versi"
+          Set-Content -NoNewline src/index.html $tampilan
 
       - name: Siapkan Python 3.11 (mesin sinkron)
         uses: actions/setup-python@v5
@@ -53,8 +101,23 @@ jobs:
       - name: Simpan hasil bangun
         uses: actions/upload-artifact@v4
         with:
-          name: SinkronMySchool-Windows
+          name: SinkronMySchool-Windows-${{ steps.versi.outputs.versi }}
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/sinkron-myschool.exe
           if-no-files-found: error
+
+      - name: Terbitkan sebagai Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.versi.outputs.tag }}
+          name: Sinkron MySchool ${{ steps.versi.outputs.versi }} (${{ steps.versi.outputs.tanggal }})
+          body: |
+            Pemasang Windows Sinkron MySchool versi ${{ steps.versi.outputs.versi }}, dibangun otomatis ${{ steps.versi.outputs.tanggal }} dari commit ${{ github.sha }}.
+
+            Unduh berkas `Sinkron MySchool_${{ steps.versi.outputs.versi }}_x64-setup.exe` di bawah ini, klik dua kali, ikuti pemasang sampai selesai. Memasang menimpa versi lama, pengaturan dan token tetap terbawa.
+
+            Bila Windows menampilkan peringatan SmartScreen, klik **More info** lalu **Run anyway**.
+          files: |
+            src-tauri/target/release/bundle/nsis/*.exe
+          fail_on_unmatched_files: true

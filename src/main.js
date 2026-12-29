@@ -355,6 +355,10 @@ function mintaSandi() {
       $("modal-sandi").hidden = true;
       selesai(null);
     };
+    $("modal-sandi-isian").onkeydown = (e) => {
+      if (e.key === "Enter") $("modal-sandi-lanjut").click();
+      if (e.key === "Escape") $("modal-sandi-batal").click();
+    };
   });
 }
 
