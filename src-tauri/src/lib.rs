@@ -12,6 +12,16 @@
 //! jadi pengaturan dan token lama langsung terbawa. Token tersimpan
 //! terenkripsi DPAPI Windows (`dpapi1:...`) dan tidak pernah
 //! dikirim ke tampilan sesudah disimpan.
+//!
+//! Cara baru: operator login memakai akun MySchool-nya dan
+//! menerima token sesi per perangkat yang terikat sekolahnya;
+//! token manual tidak dimasukkan lagi (token lama yang sudah
+//! tersimpan tetap dipakai sebagai cadangan bila belum login).
+//! Sandi database ARKAS diambil dari server sesudah login,
+//! dipakai di memori saja, dan tidak disimpan ke berkas.
+//! Calon lokasi berkas database ARKAS juga ditentukan Admin
+//! di server; aplikasi mencarinya sendiri di PC operator dan
+//! pilihan berkas manual hanya menjadi cadangan.
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -28,12 +38,30 @@ const URL_LOKAL: &str = "http://127.0.0.1:8000";
 
 // ── Pengaturan (bentuk sama dengan aplikasi lama) ─────────────
 
-#[derive(Serialize, Deserialize, Clone)]
+#[derive(Serialize, Deserialize, Clone, Default)]
 struct TujuanCfg {
     url: String,
-    /// Token dalam bentuk tersimpan (terenkripsi `dpapi1:...`).
+    /// Token manual lama, bentuk tersimpan terenkripsi.
+    /// Cadangan bila operator belum login; tidak lagi
+    /// dimasukkan lewat tampilan.
     #[serde(default)]
     token: String,
+    /// Token sesi hasil login operator, bentuk tersimpan
+    /// terenkripsi. Inilah kunci sinkron cara baru.
+    #[serde(default)]
+    sesi_token: String,
+    /// Nama operator dan sekolah dari jawaban login server,
+    /// untuk ditampilkan. Bukan rahasia.
+    #[serde(default)]
+    operator_nama: String,
+    #[serde(default)]
+    sekolah_nama: String,
+    #[serde(default)]
+    user_name: String,
+    /// Calon lokasi berkas database ARKAS dari Admin di
+    /// server, terakhir diterima saat login. Bukan rahasia.
+    #[serde(default)]
+    arkas_lokasi: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -103,11 +131,11 @@ impl Default for Settings {
         let mut tujuan_cfg = HashMap::new();
         tujuan_cfg.insert(
             "hosting".into(),
-            TujuanCfg { url: URL_HOSTING.into(), token: String::new() },
+            TujuanCfg { url: URL_HOSTING.into(), ..Default::default() },
         );
         tujuan_cfg.insert(
             "lokal".into(),
-            TujuanCfg { url: URL_LOKAL.into(), token: String::new() },
+            TujuanCfg { url: URL_LOKAL.into(), ..Default::default() },
         );
         Self {
             db_path: String::new(),
@@ -127,7 +155,7 @@ impl Settings {
             .cloned()
             .unwrap_or(TujuanCfg {
                 url: if self.tujuan == "lokal" { URL_LOKAL } else { URL_HOSTING }.into(),
-                token: String::new(),
+                ..Default::default()
             })
     }
 }
@@ -168,7 +196,7 @@ fn muat_settings() -> Settings {
     for (nama, url) in [("hosting", URL_HOSTING), ("lokal", URL_LOKAL)] {
         hasil.tujuan_cfg.entry(nama.into()).or_insert(TujuanCfg {
             url: url.into(),
-            token: String::new(),
+            ..Default::default()
         });
     }
     if hasil.tujuan != "hosting" && hasil.tujuan != "lokal" {
@@ -290,6 +318,13 @@ struct SettingsView {
     kkm: String,
     simpan_sandi: bool,
     sandi_terisi: bool,
+    /// Keadaan login operator pada tujuan aktif.
+    sudah_login: bool,
+    operator_nama: String,
+    sekolah_nama: String,
+    user_name: String,
+    /// Calon lokasi database ARKAS dari Admin di server.
+    arkas_lokasi_server: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -298,11 +333,6 @@ struct SettingsInput {
     tujuan: String,
     url_hosting: String,
     url_lokal: String,
-    /// Token baru; kosong berarti "tidak diganti".
-    token_hosting: String,
-    token_lokal: String,
-    hapus_token_hosting: bool,
-    hapus_token_lokal: bool,
     dapodik_host: String,
     dapodik_port: String,
     token_dapodik: String,
@@ -310,12 +340,10 @@ struct SettingsInput {
     npsn: String,
     semester: String,
     kkm: String,
-    simpan_sandi: bool,
-    /// Kata sandi ARKAS baru untuk disimpan; kosong = tidak diganti.
-    sandi: String,
 }
 
 fn settings_view(s: &Settings) -> SettingsView {
+    let aktif = s.tujuan_aktif();
     let ambil = |nama: &str, url_awal: &str| {
         s.tujuan_cfg
             .get(nama)
@@ -339,6 +367,11 @@ fn settings_view(s: &Settings) -> SettingsView {
         kkm: s.dapodik.kkm.clone(),
         simpan_sandi: s.simpan_sandi,
         sandi_terisi: !s.sandi_terenkripsi.is_empty(),
+        sudah_login: !aktif.sesi_token.is_empty(),
+        operator_nama: aktif.operator_nama.clone(),
+        sekolah_nama: aktif.sekolah_nama.clone(),
+        user_name: aktif.user_name.clone(),
+        arkas_lokasi_server: aktif.arkas_lokasi.clone(),
     }
 }
 
@@ -353,20 +386,18 @@ fn simpan_pengaturan(input: SettingsInput) -> Result<SettingsView, String> {
     s.db_path = input.db_path.trim().to_string();
     s.tujuan = if input.tujuan == "lokal" { "lokal" } else { "hosting" }.into();
 
-    for (nama, url, token_baru, hapus) in [
-        ("hosting", input.url_hosting, input.token_hosting, input.hapus_token_hosting),
-        ("lokal", input.url_lokal, input.token_lokal, input.hapus_token_lokal),
+    // Token manual lama dan sesi login tidak disentuh di
+    // sini: token manual tidak lagi dimasukkan lewat
+    // tampilan, sesi diatur login/keluar operator.
+    for (nama, url) in [
+        ("hosting", input.url_hosting),
+        ("lokal", input.url_lokal),
     ] {
         let cfg = s.tujuan_cfg.entry(nama.into()).or_insert(TujuanCfg {
             url: String::new(),
-            token: String::new(),
+            ..Default::default()
         });
         cfg.url = url.trim().trim_end_matches('/').to_string();
-        if hapus {
-            cfg.token = String::new();
-        } else if !token_baru.trim().is_empty() {
-            cfg.token = lindungi_teks(token_baru.trim())?;
-        }
     }
 
     s.dapodik.host = if input.dapodik_host.trim().is_empty() {
@@ -392,15 +423,262 @@ fn simpan_pengaturan(input: SettingsInput) -> Result<SettingsView, String> {
         input.kkm.trim().to_string()
     };
 
-    s.simpan_sandi = input.simpan_sandi;
-    if !input.simpan_sandi {
-        s.sandi_terenkripsi = String::new();
-    } else if !input.sandi.is_empty() {
-        s.sandi_terenkripsi = lindungi_teks(&input.sandi)?;
-    }
-
     simpan_settings(&s)?;
     Ok(settings_view(&s))
+}
+
+
+// ── Login operator (akun MySchool) ────────────────────────────
+
+/// Jalankan mode `akun` agen dan baca jawaban JSON-nya.
+/// Rahasia diteruskan lewat variabel lingkungan; jawaban
+/// hanya hidup di memori bagian ini, tidak dicatat.
+fn agen_akun(perintah: &str, env: Vec<(String, String)>) -> Result<serde_json::Value, String> {
+    let (program, mut argumen) = program_agen("akun")?;
+    argumen.push(perintah.into());
+    let mut proses = Command::new(&program);
+    proses
+        .args(&argumen)
+        .envs(env.iter().cloned())
+        .env("PYTHONUNBUFFERED", "1")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        proses.creation_flags(0x0800_0000);
+    }
+    let keluaran = proses
+        .output()
+        .map_err(|e| format!("Gagal memulai mesin sinkron: {e}"))?;
+    if !keluaran.status.success() {
+        let pesan = String::from_utf8_lossy(&keluaran.stderr).trim().to_string();
+        return Err(if pesan.is_empty() {
+            "Permintaan ke MySchool gagal.".into()
+        } else {
+            pesan
+        });
+    }
+    serde_json::from_slice(&keluaran.stdout)
+        .map_err(|_| "Jawaban MySchool tidak terbaca.".to_string())
+}
+
+fn nama_perangkat() -> String {
+    std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .unwrap_or_else(|_| "PC Operator".into())
+}
+
+/// Masuk memakai akun operator MySchool pada tujuan aktif.
+/// Token sesi jawaban server disimpan terenkripsi; kata
+/// sandi operator tidak disimpan di mana pun.
+#[tauri::command]
+fn login_operator(user_name: String, password: String) -> Result<SettingsView, String> {
+    let mut s = muat_settings();
+    let tujuan = s.tujuan_aktif();
+    if tujuan.url.is_empty() {
+        return Err("Alamat MySchool belum diisi. Isi dulu di Pengaturan.".into());
+    }
+    let hasil = agen_akun(
+        "login",
+        vec![
+            ("MYSCHOOL_URL".into(), tujuan.url.clone()),
+            ("SINKRON_USER".into(), user_name.trim().to_string()),
+            ("SINKRON_PASSWORD".into(), password),
+            ("SINKRON_PERANGKAT".into(), nama_perangkat()),
+        ],
+    )?;
+    let token = hasil["token"].as_str().unwrap_or("");
+    if token.is_empty() {
+        return Err("MySchool tidak memberi token sesi. Coba masuk lagi.".into());
+    }
+    let cfg = s
+        .tujuan_cfg
+        .entry(s.tujuan.clone())
+        .or_insert_with(TujuanCfg::default);
+    cfg.sesi_token = lindungi_teks(token)?;
+    cfg.operator_nama = hasil["pengguna"]["nama"].as_str().unwrap_or("").into();
+    cfg.sekolah_nama = hasil["sekolah"]["nama_sekolah"].as_str().unwrap_or("").into();
+    cfg.user_name = user_name.trim().to_string();
+    cfg.arkas_lokasi = daftar_lokasi_server(&hasil);
+    // Berkas database ARKAS dicari sendiri dari calon lokasi
+    // Admin; operator tidak perlu memilih berkas.
+    if let Ok((jalur, _)) = cari_database_arkas(&cfg.arkas_lokasi, "") {
+        s.db_path = jalur.to_string_lossy().into_owned();
+    }
+    simpan_settings(&s)?;
+    Ok(settings_view(&s))
+}
+
+/// Keluar: sesi perangkat dicabut di server, token sesi di
+/// komputer ini dihapus. Token manual lama tidak disentuh.
+#[tauri::command]
+fn keluar_operator() -> Result<SettingsView, String> {
+    let mut s = muat_settings();
+    let tujuan = s.tujuan_aktif();
+    if !tujuan.sesi_token.is_empty() {
+        // Pencabutan di server diusahakan; bila jaringan
+        // gagal, token lokal tetap dihapus dan sesi di
+        // server bisa dicabut Admin dari halaman Sinkron
+        // Desktop.
+        let _ = agen_akun(
+            "logout",
+            vec![
+                ("MYSCHOOL_URL".into(), tujuan.url.clone()),
+                ("SINKRON_SESI".into(), buka_teks(&tujuan.sesi_token)?),
+            ],
+        );
+    }
+    if let Some(cfg) = s.tujuan_cfg.get_mut(&s.tujuan) {
+        cfg.sesi_token = String::new();
+        cfg.operator_nama = String::new();
+        cfg.sekolah_nama = String::new();
+        cfg.arkas_lokasi = Vec::new();
+    }
+    simpan_settings(&s)?;
+    Ok(settings_view(&s))
+}
+
+/// Daftar calon lokasi database ARKAS dari jawaban server.
+fn daftar_lokasi_server(hasil: &serde_json::Value) -> Vec<String> {
+    hasil["arkas_lokasi_database"]
+        .as_array()
+        .map(|daftar| {
+            daftar
+                .iter()
+                .filter_map(|item| item.as_str())
+                .map(|item| item.trim().to_string())
+                .filter(|item| !item.is_empty())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Kembangkan penanda lingkungan Windows seperti %APPDATA%
+/// mengikuti PC operator ini. Penanda yang tidak dikenal
+/// dibiarkan apa adanya supaya pesan galatnya jelas.
+fn kembangkan_lokasi(lokasi: &str) -> PathBuf {
+    let mut teks = lokasi.trim().trim_matches('"').to_string();
+    if let Some(sisa) = teks.strip_prefix("~/").or_else(|| teks.strip_prefix("~\\")) {
+        if let Ok(rumah) = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")) {
+            teks = format!("{rumah}\\{sisa}");
+        }
+    }
+    let mut hasil = String::new();
+    let mut sisa = teks.as_str();
+    while let Some(awal) = sisa.find('%') {
+        hasil.push_str(&sisa[..awal]);
+        let sesudah = &sisa[awal + 1..];
+        match sesudah.find('%') {
+            Some(akhir) if akhir > 0 => {
+                let nama = &sesudah[..akhir];
+                match std::env::var(nama) {
+                    Ok(nilai) => hasil.push_str(&nilai),
+                    Err(_) => {
+                        hasil.push('%');
+                        hasil.push_str(nama);
+                        hasil.push('%');
+                    }
+                }
+                sisa = &sesudah[akhir + 1..];
+            }
+            _ => {
+                hasil.push('%');
+                sisa = sesudah;
+            }
+        }
+    }
+    hasil.push_str(sisa);
+    PathBuf::from(hasil)
+}
+
+/// Jalur berkas dari satu calon lokasi Admin. Calon boleh
+/// menunjuk berkasnya langsung atau foldernya saja; folder
+/// dilengkapi nama arkas.db.
+fn jalur_calon(lokasi: &str) -> PathBuf {
+    let jalur = kembangkan_lokasi(lokasi);
+    let nama = jalur
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if jalur.is_dir() || lokasi.trim_end().ends_with(['\\', '/']) || !nama.contains('.') {
+        jalur.join("arkas.db")
+    } else {
+        jalur
+    }
+}
+
+/// Cari berkas database ARKAS: calon dari Admin dicoba
+/// berurutan, pilihan manual menjadi cadangan terakhir.
+/// Mengembalikan jalur dan apakah ditemukan dari daftar
+/// Admin. Bila tidak ada, pesannya menyebut lokasi yang
+/// dicari dan meminta menghubungi Admin.
+fn cari_database_arkas(
+    calon: &[String],
+    manual: &str,
+) -> Result<(PathBuf, bool), String> {
+    let mut dicari: Vec<String> = Vec::new();
+    for lokasi in calon {
+        let jalur = jalur_calon(lokasi);
+        dicari.push(jalur.to_string_lossy().into_owned());
+        if jalur.is_file() {
+            return Ok((jalur, true));
+        }
+    }
+
+    let manual = manual.trim();
+    if !manual.is_empty() && PathBuf::from(manual).is_file() {
+        return Ok((PathBuf::from(manual), false));
+    }
+
+    if !dicari.is_empty() {
+        return Err(format!(
+            "Berkas database ARKAS tidak ditemukan. Lokasi yang dicari dari Admin: {}. Hubungi Admin MySchool untuk memeriksa lokasi database ARKAS, atau pilih berkasnya manual sebagai cadangan di Pengaturan.",
+            dicari.join("; ")
+        ));
+    }
+
+    if manual.is_empty() {
+        Err(
+            "Lokasi database ARKAS belum ditentukan Admin dan berkas manual belum dipilih. Hubungi Admin MySchool, atau pilih berkasnya manual sebagai cadangan di Pengaturan."
+                .into(),
+        )
+    } else {
+        Err(format!(
+            "Berkas database ARKAS tidak ditemukan: {manual}. Hubungi Admin MySchool untuk menentukan lokasinya, atau pilih berkas lain manual sebagai cadangan di Pengaturan."
+        ))
+    }
+}
+
+/// Ambil daftar calon lokasi database ARKAS dari server
+/// memakai sesi login, tanpa mengambil sandinya.
+fn ambil_lokasi_server(tujuan: &TujuanCfg) -> Result<Vec<String>, String> {
+    let hasil = agen_akun(
+        "saya",
+        vec![
+            ("MYSCHOOL_URL".into(), tujuan.url.clone()),
+            ("SINKRON_SESI".into(), buka_teks(&tujuan.sesi_token)?),
+        ],
+    )?;
+    Ok(daftar_lokasi_server(&hasil))
+}
+
+/// Ambil sandi database ARKAS dan calon lokasinya dari
+/// server memakai sesi login. Sandi hanya hidup di memori
+/// pemanggil.
+fn ambil_sandi_server(tujuan: &TujuanCfg) -> Result<(String, Vec<String>), String> {
+    let hasil = agen_akun(
+        "ambil-sandi",
+        vec![
+            ("MYSCHOOL_URL".into(), tujuan.url.clone()),
+            ("SINKRON_SESI".into(), buka_teks(&tujuan.sesi_token)?),
+        ],
+    )?;
+    let sandi = hasil["sandi"].as_str().unwrap_or("");
+    if sandi.is_empty() {
+        return Err("Server tidak memberi sandi ARKAS. Minta Admin memeriksa halaman Sinkron Desktop.".into());
+    }
+    Ok((sandi.to_string(), daftar_lokasi_server(&hasil)))
 }
 
 // ── Riwayat sinkron terakhir ──────────────────────────────────
@@ -483,7 +761,22 @@ fn tes_koneksi(jenis: String) -> Result<String, String> {
     let s = muat_settings();
     match jenis.as_str() {
         "myschool" => {
-            let url = s.tujuan_aktif().url;
+            let tujuan = s.tujuan_aktif();
+            if !tujuan.sesi_token.is_empty() {
+                let hasil = agen_akun(
+                    "saya",
+                    vec![
+                        ("MYSCHOOL_URL".into(), tujuan.url.clone()),
+                        ("SINKRON_SESI".into(), buka_teks(&tujuan.sesi_token)?),
+                    ],
+                )?;
+                let operator = hasil["pengguna"]["nama"].as_str().unwrap_or("operator");
+                let sekolah = hasil["sekolah"]["nama_sekolah"].as_str().unwrap_or("");
+                return Ok(format!(
+                    "Terhubung ke MySchool. Masuk sebagai {operator} ({sekolah})."
+                ));
+            }
+            let url = tujuan.url;
             let (host, port) = alamat_dari_url(&url)
                 .ok_or_else(|| format!("Alamat MySchool tidak terbaca: {url}"))?;
             tes_tcp(&host, port, "MySchool")
@@ -497,17 +790,35 @@ fn tes_koneksi(jenis: String) -> Result<String, String> {
             tes_tcp(&s.dapodik.host, port, "WebService Dapodik")
         }
         "arkas" => {
-            if s.db_path.is_empty() {
-                return Err("Berkas database ARKAS belum dipilih.".into());
+            let tujuan = s.tujuan_aktif();
+            if !tujuan.sesi_token.is_empty() {
+                // Daftar lokasi terbaru diambil dari server
+                // tanpa mengambil sandinya.
+                let lokasi = ambil_lokasi_server(&tujuan)?;
+                let (jalur, dari_server) = cari_database_arkas(&lokasi, &s.db_path)?;
+                let mut s = s.clone();
+                if let Some(cfg) = s.tujuan_cfg.get_mut(&s.tujuan) {
+                    cfg.arkas_lokasi = lokasi;
+                }
+                s.db_path = jalur.to_string_lossy().into_owned();
+                let _ = simpan_settings(&s);
+                return Ok(if dari_server {
+                    format!(
+                        "Berkas database ARKAS ditemukan dari lokasi Admin: {}",
+                        jalur.to_string_lossy()
+                    )
+                } else {
+                    format!(
+                        "Berkas database ARKAS ditemukan dari pilihan manual: {}",
+                        jalur.to_string_lossy()
+                    )
+                });
             }
-            if PathBuf::from(&s.db_path).is_file() {
-                Ok(format!("Berkas database ARKAS ditemukan: {}", s.db_path))
-            } else {
-                Err(format!(
-                    "Berkas database ARKAS tidak ditemukan: {}. Periksa lokasinya (biasanya di %APPDATA%\\Arkas\\arkas.db).",
-                    s.db_path
-                ))
-            }
+            let (jalur, _) = cari_database_arkas(&[], &s.db_path)?;
+            Ok(format!(
+                "Berkas database ARKAS ditemukan: {}",
+                jalur.to_string_lossy()
+            ))
         }
         _ => Err(format!("Jenis tes tidak dikenal: {jenis}")),
     }
@@ -656,32 +967,57 @@ fn siapkan_jalankan(
     rombel: &str,
     sandi_sesi: &str,
 ) -> Result<(), String> {
-    let s = muat_settings();
+    let mut s = muat_settings();
     let tujuan = s.tujuan_aktif();
-    let token_myschool = buka_teks(&tujuan.token)?;
+    // Kunci sinkron: token sesi login operator bila sudah
+    // masuk, token manual lama sebagai cadangan.
+    let sudah_login = !tujuan.sesi_token.is_empty();
+    let token_myschool = if sudah_login {
+        buka_teks(&tujuan.sesi_token)?
+    } else {
+        buka_teks(&tujuan.token)?
+    };
 
     let (program, argumen, env): (String, Vec<String>, Vec<(String, String)>) =
         match jenis {
             "arkas" => {
-                if s.db_path.is_empty() {
-                    return Err("Berkas database ARKAS belum dipilih. Buka Pengaturan dulu.".into());
-                }
                 if token_myschool.is_empty() {
-                    return Err("Token sekolah belum diisi. Buka Pengaturan dulu.".into());
+                    return Err("Belum masuk sebagai operator. Masuk dulu di Pengaturan.".into());
                 }
-                let sandi = if !sandi_sesi.is_empty() {
-                    sandi_sesi.to_string()
-                } else if s.simpan_sandi {
-                    buka_teks(&s.sandi_terenkripsi)?
+                // Sudah login: calon lokasi diambil dari server
+                // dan berkasnya dicari sendiri; sandi diambil
+                // sesudah berkas ketemu supaya catatan
+                // pengambilan tidak terisi percuma. Belum login:
+                // jalan lama (berkas manual dan sandi sesi atau
+                // sandi tersimpan).
+                let (sandi, db_path) = if sudah_login {
+                    let lokasi_awal = ambil_lokasi_server(&tujuan)?;
+                    cari_database_arkas(&lokasi_awal, &s.db_path)?;
+                    let (sandi, lokasi) = ambil_sandi_server(&tujuan)?;
+                    let (jalur, _) = cari_database_arkas(&lokasi, &s.db_path)?;
+                    if let Some(cfg) = s.tujuan_cfg.get_mut(&s.tujuan) {
+                        cfg.arkas_lokasi = lokasi;
+                    }
+                    s.db_path = jalur.to_string_lossy().into_owned();
+                    let _ = simpan_settings(&s);
+                    (sandi, s.db_path.clone())
                 } else {
-                    String::new()
+                    let (jalur, _) = cari_database_arkas(&[], &s.db_path)?;
+                    let sandi = if !sandi_sesi.is_empty() {
+                        sandi_sesi.to_string()
+                    } else if s.simpan_sandi {
+                        buka_teks(&s.sandi_terenkripsi)?
+                    } else {
+                        String::new()
+                    };
+                    (sandi, jalur.to_string_lossy().into_owned())
                 };
                 if sandi.is_empty() {
-                    return Err("Kata sandi database ARKAS belum diisi.".into());
+                    return Err("Kata sandi database ARKAS belum diisi. Masuk sebagai operator supaya sandi diambil dari server.".into());
                 }
                 let (program, mut argumen) = program_agen("arkas")?;
                 argumen.push("--db".into());
-                argumen.push(s.db_path.clone());
+                argumen.push(db_path);
                 argumen.push("--url".into());
                 argumen.push(tujuan.url.clone());
                 if penuh {
@@ -696,6 +1032,11 @@ fn siapkan_jalankan(
             "dapodik" => {
                 if !["tes", "tarik", "sinkron", "kirim-nilai", "cek-nilai"].contains(&perintah) {
                     return Err(format!("Perintah Dapodik tidak dikenal: {perintah}"));
+                }
+                if ["sinkron", "kirim-nilai", "cek-nilai"].contains(&perintah)
+                    && token_myschool.is_empty()
+                {
+                    return Err("Belum masuk sebagai operator. Masuk dulu di Pengaturan.".into());
                 }
                 let (program, mut argumen) = program_agen("dapodik")?;
                 argumen.push(perintah.into());
@@ -820,6 +1161,43 @@ fn siapkan_jalankan(
     Ok(())
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn penanda_lingkungan_dikembangkan() {
+        std::env::set_var("ARKAS_UJI_FOLDER", "C:\\DataUji");
+        let jalur = kembangkan_lokasi("%ARKAS_UJI_FOLDER%\\Arkas\\arkas.db");
+        assert_eq!(jalur, PathBuf::from("C:\\DataUji\\Arkas\\arkas.db"));
+    }
+
+    #[test]
+    fn calon_pertama_yang_ada_dipakai_dan_manual_cadangan() {
+        let folder = std::env::temp_dir().join("sinkron-myschool-uji-lokasi");
+        let _ = std::fs::create_dir_all(&folder);
+        let berkas = folder.join("arkas.db");
+        std::fs::write(&berkas, b"uji").unwrap();
+        let calon = vec![
+            folder.join("tidak-ada.db").to_string_lossy().into_owned(),
+            folder.to_string_lossy().into_owned(),
+        ];
+        let (jalur, dari_server) = cari_database_arkas(&calon, "").unwrap();
+        assert_eq!(jalur, berkas);
+        assert!(dari_server);
+
+        let (jalur, dari_server) =
+            cari_database_arkas(&["C:\\TidakAda\\arkas.db".into()], &berkas.to_string_lossy())
+                .unwrap();
+        assert_eq!(jalur, berkas);
+        assert!(!dari_server);
+
+        let galat = cari_database_arkas(&["C:\\TidakAda\\arkas.db".into()], "").unwrap_err();
+        assert!(galat.contains("C:\\TidakAda\\arkas.db"));
+        assert!(galat.contains("Hubungi Admin"));
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -828,6 +1206,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             muat_pengaturan,
             simpan_pengaturan,
+            login_operator,
+            keluar_operator,
             muat_riwayat,
             tes_koneksi,
             pilih_berkas_db,

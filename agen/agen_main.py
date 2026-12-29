@@ -5,6 +5,7 @@ langsung, jadi UI memanggil exe konsol ini:
 
     sinkron-agen.exe arkas   --db ... --url ...   (agen ARKAS)
     sinkron-agen.exe dapodik <perintah> ...       (agen Dapodik)
+    sinkron-agen.exe akun    <perintah>           (login operator)
 
 Konfigurasi & rahasia diteruskan UI lewat variabel lingkungan,
 persis seperti mode skrip. Berkas ini hanya meneruskan argumen ke
@@ -17,7 +18,7 @@ import sys
 def main():
     args = sys.argv[1:]
     if not args:
-        print("Pemakaian: sinkron-agen.exe arkas|dapodik "
+        print("Pemakaian: sinkron-agen.exe arkas|dapodik|akun "
               "[argumen agen...]")
         return 2
     mode, sisa = args[0], args[1:]
@@ -25,13 +26,17 @@ def main():
         import sinkron
         sys.argv = ["sinkron.py"] + sisa
         return sinkron.main()
+    if mode == "akun":
+        import akun
+        sys.argv = ["akun.py"] + sisa
+        return akun.main()
     if mode == "dapodik":
         import sinkron_dapodik
         sys.argv = ["sinkron_dapodik.py"] + sisa
         # main() agen Dapodik memanggil sys.exit sendiri bila gagal.
         sinkron_dapodik.main()
         return 0
-    print(f"Mode tidak dikenal: {mode} (harus 'arkas' atau 'dapodik')")
+    print(f"Mode tidak dikenal: {mode} (harus 'arkas', 'dapodik', atau 'akun')")
     return 2
 
 

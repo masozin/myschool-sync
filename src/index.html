@@ -37,6 +37,7 @@
       </button>
     </nav>
     <div class="samping-kaki">
+      <span id="label-operator">Belum masuk sebagai operator</span>
       <span id="label-tujuan">Tujuan: Hosting</span>
       <small>Versi 0.1.0</small>
     </div>
@@ -106,16 +107,14 @@
       <div class="kartu">
         <h2>Sinkron ARKAS</h2>
         <label class="isian">
-          <span>Berkas database ARKAS</span>
+          <span>Berkas database ARKAS (dicari otomatis; pilihan manual cadangan)</span>
           <span class="isian-baris">
-            <input type="text" id="arkas-db" readonly placeholder="Belum dipilih">
+            <input type="text" id="arkas-db" readonly placeholder="Dicari otomatis sesudah login">
             <button class="tombol" id="arkas-pilih-db" type="button">Pilih…</button>
           </span>
         </label>
-        <label class="isian">
-          <span>Kata sandi database ARKAS</span>
-          <input type="password" id="arkas-sandi" placeholder="Diketik setiap kali, tidak disimpan" autocomplete="off">
-        </label>
+        <p class="redup" id="arkas-lokasi-keterangan">Lokasi database ARKAS ditentukan Admin di MySchool. Sesudah login aplikasi mencarinya sendiri; tombol Pilih hanya cadangan bila tidak ditemukan.</p>
+        <p class="redup" id="arkas-sandi-keterangan">Sandi database ARKAS diambil aplikasi dari MySchool sesudah operator login, jadi tidak perlu diketik dan tidak disimpan di komputer ini.</p>
         <label class="centang"><input type="checkbox" id="arkas-penuh"> Sinkron penuh (kirim ulang semua tabel; bawaan hanya yang berubah)</label>
         <div class="tombol-baris">
           <button class="tombol utama besar" id="tombol-arkas">Mulai Sinkron ARKAS</button>
@@ -126,7 +125,7 @@
     <!-- ── Pengaturan ──────────────────────────────────────── -->
     <section class="halaman" id="halaman-pengaturan">
       <h1>Pengaturan</h1>
-      <p class="subjudul">Diisi sekali saja. Token tersimpan terenkripsi di komputer ini dan tidak ditampilkan lagi sesudah disimpan; kosongkan isian token bila tidak ingin menggantinya.</p>
+      <p class="subjudul">Masuk memakai akun operator MySchool. Token sinkron dan sandi database ARKAS diambil aplikasi dari server, jadi tidak ada token atau sandi yang dimasukkan manual.</p>
 
       <div class="kartu">
         <h2>MySchool Tujuan</h2>
@@ -136,15 +135,22 @@
         </div>
         <label class="isian"><span>Alamat MySchool (Hosting)</span>
           <input type="text" id="atur-url-hosting" placeholder="https://myschool.ozinsq.my.id"></label>
-        <label class="isian"><span>Token sekolah (Hosting) <em class="lencana" id="lencana-token-hosting"></em></span>
-          <input type="password" id="atur-token-hosting" placeholder="Kosongkan bila tidak diganti" autocomplete="off"></label>
-        <label class="centang kecil"><input type="checkbox" id="hapus-token-hosting"> Hapus token Hosting tersimpan</label>
         <label class="isian"><span>Alamat MySchool (Lokal)</span>
           <input type="text" id="atur-url-lokal" placeholder="http://127.0.0.1:8000"></label>
-        <label class="isian"><span>Token sekolah (Lokal) <em class="lencana" id="lencana-token-lokal"></em></span>
-          <input type="password" id="atur-token-lokal" placeholder="Kosongkan bila tidak diganti" autocomplete="off"></label>
-        <label class="centang kecil"><input type="checkbox" id="hapus-token-lokal"> Hapus token Lokal tersimpan</label>
-        <div class="tombol-baris"><button class="tombol" data-tes="myschool" type="button">Tes Koneksi MySchool</button></div>
+        <div id="kotak-login">
+          <p id="status-login" class="redup">Belum masuk. Masuk memakai akun operator sekolah MySchool; sekolah dikenali server dari akun itu.</p>
+          <div id="isian-login">
+            <label class="isian"><span>Email atau NIP operator</span>
+              <input type="text" id="login-user" autocomplete="username" placeholder="Email atau NIP akun operator"></label>
+            <label class="isian"><span>Kata sandi MySchool</span>
+              <input type="password" id="login-sandi" autocomplete="current-password" placeholder="Kata sandi akun operator"></label>
+          </div>
+          <div class="tombol-baris">
+            <button class="tombol utama" id="tombol-login" type="button">Masuk sebagai Operator</button>
+            <button class="tombol halus" id="tombol-keluar" type="button" hidden>Keluar</button>
+            <button class="tombol" data-tes="myschool" type="button">Tes Koneksi MySchool</button>
+          </div>
+        </div>
       </div>
 
       <div class="kartu">
@@ -168,14 +174,13 @@
 
       <div class="kartu">
         <h2>ARKAS</h2>
-        <label class="isian"><span>Berkas database ARKAS</span>
+        <label class="isian"><span>Berkas database ARKAS (cadangan manual)</span>
           <span class="isian-baris">
-            <input type="text" id="atur-db" placeholder="Biasanya %APPDATA%\Arkas\arkas.db">
+            <input type="text" id="atur-db" placeholder="Dicari otomatis dari lokasi Admin">
             <button class="tombol" id="atur-pilih-db" type="button">Pilih…</button>
           </span></label>
-        <label class="centang"><input type="checkbox" id="atur-simpan-sandi"> Simpan kata sandi database (terenkripsi di komputer ini) <em class="lencana" id="lencana-sandi"></em></label>
-        <label class="isian"><span>Kata sandi database ARKAS (untuk disimpan)</span>
-          <input type="password" id="atur-sandi" placeholder="Kosongkan bila tidak diganti" autocomplete="off"></label>
+        <p class="redup" id="atur-arkas-lokasi-keterangan">Lokasi database ARKAS ditentukan Admin di MySchool (Pengaturan, Sinkron Desktop). Sesudah login aplikasi mencarinya sendiri; isian berkas di atas hanya cadangan manual bila tidak ditemukan.</p>
+        <p class="redup">Sandi database ARKAS tidak disimpan di komputer ini. Admin mengisinya sekali di MySchool (Pengaturan, Sinkron Desktop), lalu aplikasi mengambilnya dari server setiap sinkron ARKAS sesudah operator login.</p>
         <div class="tombol-baris"><button class="tombol" data-tes="arkas" type="button">Periksa Berkas ARKAS</button></div>
       </div>
 
@@ -210,7 +215,7 @@
 <div class="modal-latar" id="modal-sandi" hidden>
   <div class="modal">
     <h2>Kata Sandi ARKAS</h2>
-    <p class="redup">Sinkron ARKAS membutuhkan kata sandi database. Kata sandi ini hanya dipakai kali ini dan tidak disimpan.</p>
+    <p class="redup">Belum masuk sebagai operator, jadi sandi database ARKAS belum bisa diambil dari server. Ketik sandinya untuk kali ini saja, atau batal lalu masuk dulu di Pengaturan.</p>
     <label class="isian"><span>Kata sandi database ARKAS</span>
       <input type="password" id="modal-sandi-isian" autocomplete="off"></label>
     <div class="tombol-baris kanan">

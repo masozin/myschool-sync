@@ -8,15 +8,33 @@ Aplikasi desktop Windows untuk menyinkronkan **Dapodik** dan
 - **Dapodik** — Sinkron Data, Kirim Nilai Rapor, Cek Nilai,
   Tes Koneksi, Tarik Data.
 - **ARKAS** — sinkron data ARKAS ke Kelola BOS.
-- **Pengaturan** — alamat MySchool, token sekolah, alamat
-  Dapodik, berkas database ARKAS. Diisi sekali saja.
+- **Pengaturan** — alamat MySchool, login operator, alamat
+  Dapodik, berkas database ARKAS cadangan manual.
 
 Mesin sinkronnya sama persis dengan aplikasi lama (folder
-`agen/`, disalin apa adanya) — yang baru hanya tampilannya.
-Pengaturan memakai berkas yang sama dengan aplikasi lama
-(`%APPDATA%\SinkronMySchool\settings.json`), jadi pengaturan
-dan token lama langsung terbawa. Token tersimpan terenkripsi
-di komputer ini dan tidak ditampilkan lagi sesudah disimpan.
+`agen/`). Pengaturan memakai berkas yang sama dengan aplikasi
+lama (`%APPDATA%\SinkronMySchool\settings.json`), jadi
+pengaturan lama langsung terbawa.
+
+Operator masuk memakai akun MySchool-nya sendiri di
+Pengaturan. Server mengenali sekolahnya dari akun itu, jadi
+token sinkron tidak dimasukkan manual lagi. Sandi database
+ARKAS juga tidak diketik operator dan tidak disimpan di
+komputer ini: Admin mengisinya sekali di MySchool
+(Pengaturan, Sinkron Desktop), lalu aplikasi mengambilnya
+dari server setiap sinkron ARKAS sesudah operator login.
+Setiap pengambilan tercatat di server, dan Admin bisa
+mencabut akses sinkron per sekolah atau sesi per perangkat.
+Lokasi berkas database ARKAS juga ditentukan Admin di
+halaman yang sama, boleh beberapa calon lokasi. Sesudah
+operator login aplikasi mencarinya sendiri di komputer
+operator dan memakai calon pertama yang ditemukan, jadi
+operator tidak perlu tahu berkasnya ada di mana. Pilihan
+berkas manual tetap ada sebagai cadangan bila tidak ada
+calon yang ditemukan; pesan galatnya menyebut lokasi yang
+dicari dan meminta menghubungi Admin.
+Token manual lama yang sudah tersimpan tetap menjadi
+cadangan bila operator belum login.
 
 Aplikasi lama tetap bisa dipakai seperti biasa; aplikasi ini
 tidak mengubah apa pun di sana.
@@ -28,10 +46,12 @@ tidak mengubah apa pun di sana.
 2. Klik dua kali berkasnya, ikuti pemasang sampai selesai.
    Tidak perlu memasang Python atau membuka terminal.
 3. Buka **Sinkron MySchool** dari menu Start atau ikon desktop.
-4. Pertama kali, buka **Pengaturan** dan periksa isinya
-   (bila aplikasi lama pernah dipakai di komputer ini, isinya
-   sudah terbawa). Tekan **Tes Koneksi** untuk memastikan
-   alamatnya benar, lalu **Simpan Pengaturan**.
+4. Pertama kali, buka **Pengaturan**, periksa alamatnya,
+   lalu masuk memakai email/NIP dan kata sandi akun operator
+   MySchool. Nama operator dan sekolahnya tampil bila
+   berhasil, dan berkas database ARKAS dicari sendiri dari
+   lokasi yang ditentukan Admin. Tekan **Simpan Pengaturan**
+   bila ada yang diubah.
 5. Kembali ke **Beranda**, tekan **Sinkron Sekarang**.
    Kemajuan tampil langkah demi langkah; hasil akhirnya
    diringkas di layar, catatan rincinya bisa dibuka bila perlu.
@@ -41,9 +61,9 @@ Catatan:
 - Sinkron Dapodik membutuhkan aplikasi Dapodik berjalan di
   komputer yang sama (atau alamat komputer Dapodik diisi di
   Pengaturan).
-- Kata sandi database ARKAS ditanyakan setiap sinkron, kecuali
-  operator mencentang penyimpanannya di Pengaturan (tersimpan
-  terenkripsi, hanya bisa dibuka akun Windows yang sama).
+- Sandi database ARKAS diambil dari server sesudah operator
+  login, jadi tidak ditanyakan lagi. Bila belum login, jalan
+  lama tetap ada: sandi ditanyakan manual untuk sesi itu.
 - Bila Windows menampilkan peringatan SmartScreen ("Windows
   protected your PC"), klik **More info** lalu **Run anyway**.
   Itu karena pemasangnya belum ditandatangani sertifikat;

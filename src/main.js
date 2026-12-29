@@ -57,6 +57,11 @@ const contohPengaturan = {
   kkm: "70",
   simpan_sandi: false,
   sandi_terisi: false,
+  sudah_login: false,
+  operator_nama: "",
+  sekolah_nama: "",
+  user_name: "",
+  arkas_lokasi_server: ["%APPDATA%\\Arkas\\arkas.db"],
 };
 
 function contoh(perintah, argumen) {
@@ -69,6 +74,15 @@ function contoh(perintah, argumen) {
       { jenis: "arkas", perintah: "sinkron", waktu: kini - 90000, berhasil: true, ringkasan: [] },
     ]);
   }
+  if (perintah === "login_operator") {
+    return Promise.resolve({
+      ...contohPengaturan, sudah_login: true,
+      operator_nama: "Operator Contoh", sekolah_nama: "SD Contoh",
+      user_name: argumen.userName || "",
+      arkas_lokasi_server: ["%APPDATA%\\Arkas\\arkas.db"],
+    });
+  }
+  if (perintah === "keluar_operator") return Promise.resolve({ ...contohPengaturan });
   if (perintah === "tes_koneksi") return Promise.resolve("Terhubung (mode contoh).");
   if (perintah === "pilih_berkas_db") return Promise.resolve(contohPengaturan.db_path);
   if (perintah === "jalankan") {
@@ -129,30 +143,85 @@ function tampilkanPengaturan(p) {
   $("atur-kkm").value = p.kkm;
   $("atur-db").value = p.db_path;
   $("arkas-db").value = p.db_path;
-  $("atur-simpan-sandi").checked = p.simpan_sandi;
-  lencana("lencana-token-hosting", p.token_hosting_terisi);
-  lencana("lencana-token-lokal", p.token_lokal_terisi);
   lencana("lencana-token-dapodik", p.token_dapodik_terisi);
-  lencana("lencana-sandi", p.sandi_terisi);
   // Isian rahasia selalu dikosongkan sesudah dimuat/disimpan.
-  ["atur-token-hosting", "atur-token-lokal", "atur-token-dapodik", "atur-sandi"].forEach(
-    (id) => ($(id).value = "")
-  );
-  ["hapus-token-hosting", "hapus-token-lokal", "hapus-token-dapodik"].forEach(
-    (id) => ($(id).checked = false)
-  );
+  $("atur-token-dapodik").value = "";
+  $("hapus-token-dapodik").checked = false;
+  tampilkanLogin(p);
 }
 
-$("tombol-simpan").addEventListener("click", async () => {
+function tampilkanLogin(p) {
+  const masuk = !!p.sudah_login;
+  $("label-operator").textContent = masuk
+    ? p.operator_nama + (p.sekolah_nama ? " — " + p.sekolah_nama : "")
+    : "Belum masuk sebagai operator";
+  $("status-login").textContent = masuk
+    ? "Masuk sebagai " + p.operator_nama +
+      (p.sekolah_nama ? " (" + p.sekolah_nama + ")" : "") +
+      ". Token sinkron dan sandi ARKAS diambil dari server."
+    : "Belum masuk. Masuk memakai akun operator sekolah MySchool; sekolah dikenali server dari akun itu.";
+  $("isian-login").hidden = masuk;
+  $("tombol-login").hidden = masuk;
+  $("tombol-keluar").hidden = !masuk;
+  if (p.user_name) $("login-user").value = p.user_name;
+  $("login-sandi").value = "";
+  $("arkas-sandi-keterangan").textContent = masuk
+    ? "Sandi database ARKAS diambil aplikasi dari MySchool, jadi tidak perlu diketik dan tidak disimpan di komputer ini."
+    : "Masuk dulu sebagai operator di Pengaturan supaya sandi database ARKAS diambil dari MySchool. Tanpa masuk, sandi akan ditanyakan manual (jalan lama).";
+  const lokasiServer = p.arkas_lokasi_server || [];
+  const keteranganLokasi = masuk
+    ? (lokasiServer.length
+      ? "Lokasi database ARKAS dari Admin: " + lokasiServer.join("; ") +
+        ". Aplikasi mencarinya sendiri; pilihan berkas manual hanya cadangan."
+      : "Admin belum menentukan lokasi database ARKAS di MySchool. Aplikasi memakai pilihan berkas manual sebagai cadangan.")
+    : "Lokasi database ARKAS ditentukan Admin di MySchool. Sesudah login aplikasi mencarinya sendiri; tombol Pilih hanya cadangan bila tidak ditemukan.";
+  $("arkas-lokasi-keterangan").textContent = keteranganLokasi;
+  $("atur-arkas-lokasi-keterangan").textContent = keteranganLokasi;
+}
+
+$("tombol-login").addEventListener("click", async () => {
+  const userName = $("login-user").value.trim();
+  const password = $("login-sandi").value;
+  if (!userName || !password) {
+    toast("Isi email/NIP dan kata sandi operator dulu.", "gagal");
+    return;
+  }
+  $("tombol-login").disabled = true;
+  try {
+    // Alamat dan pilihan tujuan yang baru diubah ikut
+    // tersimpan dulu, supaya login menuju tujuan yang tampil.
+    await simpanPengaturan();
+    tampilkanPengaturan(await panggil("login_operator", { userName, password }));
+    toast("Berhasil masuk sebagai operator.", "sukses");
+  } catch (e) {
+    toast(String(e), "gagal");
+  } finally {
+    $("tombol-login").disabled = false;
+    $("login-sandi").value = "";
+  }
+});
+$("login-sandi").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") $("tombol-login").click();
+});
+
+$("tombol-keluar").addEventListener("click", async () => {
+  $("tombol-keluar").disabled = true;
+  try {
+    tampilkanPengaturan(await panggil("keluar_operator"));
+    toast("Sudah keluar. Sesi perangkat ini dicabut.", "sukses");
+  } catch (e) {
+    toast(String(e), "gagal");
+  } finally {
+    $("tombol-keluar").disabled = false;
+  }
+});
+
+async function simpanPengaturan() {
   const input = {
     db_path: $("atur-db").value,
     tujuan: document.querySelector('input[name="tujuan"]:checked').value,
     url_hosting: $("atur-url-hosting").value,
     url_lokal: $("atur-url-lokal").value,
-    token_hosting: $("atur-token-hosting").value,
-    token_lokal: $("atur-token-lokal").value,
-    hapus_token_hosting: $("hapus-token-hosting").checked,
-    hapus_token_lokal: $("hapus-token-lokal").checked,
     dapodik_host: $("atur-dapodik-host").value,
     dapodik_port: $("atur-dapodik-port").value,
     token_dapodik: $("atur-token-dapodik").value,
@@ -160,11 +229,13 @@ $("tombol-simpan").addEventListener("click", async () => {
     npsn: $("atur-npsn").value,
     semester: $("atur-semester").value,
     kkm: $("atur-kkm").value,
-    simpan_sandi: $("atur-simpan-sandi").checked,
-    sandi: $("atur-sandi").value,
   };
+  tampilkanPengaturan(await panggil("simpan_pengaturan", { input }));
+}
+
+$("tombol-simpan").addEventListener("click", async () => {
   try {
-    tampilkanPengaturan(await panggil("simpan_pengaturan", { input }));
+    await simpanPengaturan();
     toast("Pengaturan tersimpan.", "sukses");
   } catch (e) {
     toast(String(e), "gagal");
@@ -335,12 +406,13 @@ async function jalankanPekerjaan(pekerjaan) {
   }
 }
 
-// Kata sandi ARKAS: pakai isian halaman ARKAS, atau sandi
+// Kata sandi ARKAS: sudah login operator berarti sandi
+// diambil bagian Rust dari server, tampilan tidak ikut
+// memegangnya. Belum login memakai jalan lama: sandi
 // tersimpan, atau tanyakan lewat modal.
 function mintaSandi() {
   return new Promise((selesai) => {
-    const isian = $("arkas-sandi").value;
-    if (isian) return selesai(isian);
+    if (pengaturan && pengaturan.sudah_login) return selesai("");
     if (pengaturan && pengaturan.simpan_sandi && pengaturan.sandi_terisi) {
       return selesai("");
     }
