@@ -1,0 +1,60 @@
+name: Bangun Pemasang Windows
+
+# Membangun pemasang Windows (NSIS) di komputer GitHub, karena
+# pemasang Windows tidak bisa dibangun dari Linux/macOS.
+# Jalankan manual dari tab Actions, atau dorong tag versi (v0.1.0).
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  bangun:
+    runs-on: windows-latest
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v4
+
+      - name: Siapkan Python 3.11 (mesin sinkron)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Bungkus mesin sinkron menjadi sinkron-agen.exe
+        shell: pwsh
+        run: |
+          py -3.11 -m pip install --upgrade pip
+          py -3.11 -m pip install pyinstaller sqlcipher3
+          py -3.11 -m PyInstaller --onefile --console --name sinkron-agen --distpath dist-agen --workpath build-agen --specpath build-agen agen/agen_main.py
+          New-Item -ItemType Directory -Force src-tauri/binaries | Out-Null
+          Copy-Item dist-agen/sinkron-agen.exe src-tauri/binaries/sinkron-agen-x86_64-pc-windows-msvc.exe
+
+      - name: Siapkan Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Siapkan Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Pasang Tauri CLI
+        run: npm install
+
+      - name: Bangun aplikasi dan pemasang
+        run: npm run build
+
+      - name: Simpan hasil bangun
+        uses: actions/upload-artifact@v4
+        with:
+          name: SinkronMySchool-Windows
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/sinkron-myschool.exe
+          if-no-files-found: error

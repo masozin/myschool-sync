@@ -1,0 +1,6 @@
+# Paket Python untuk mesin sinkron (Windows, Python 3.11).
+# sqlcipher3 hanya menyediakan roda (wheel) Windows untuk Python
+# 3.10/3.11, karena itu agen dibangun dengan Python 3.11.
+# customtkinter TIDAK dibutuhkan lagi: tampilan memakai Tauri,
+# agen hanya mesin sinkronnya.
+sqlcipher3

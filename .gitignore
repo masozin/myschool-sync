@@ -1,0 +1,17 @@
+# Hasil bangun
+node_modules/
+src-tauri/target/
+src-tauri/binaries/*.exe
+dist/
+
+# Pengaturan & rahasia — jangan pernah di-commit
+settings.json
+riwayat.json
+.env
+.zip
+agen/.env
+agen/data/
+
+# Python
+__pycache__/
+*.pyc

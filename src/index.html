@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sinkron MySchool</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="samping">
+    <div class="merek">
+      <span class="merek-ikon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </span>
+      <span>
+        <strong>Sinkron MySchool</strong>
+        <small>Dapodik &amp; ARKAS</small>
+      </span>
+    </div>
+    <nav class="menu" id="menu">
+      <button data-halaman="beranda" class="aktif">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+        Beranda
+      </button>
+      <button data-halaman="dapodik">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 9 12 4 2 9l10 5 10-5Z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/></svg>
+        Dapodik
+      </button>
+      <button data-halaman="arkas">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>
+        ARKAS
+      </button>
+      <button data-halaman="pengaturan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h.01a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1Z"/></svg>
+        Pengaturan
+      </button>
+    </nav>
+    <div class="samping-kaki">
+      <span id="label-tujuan">Tujuan: Hosting</span>
+      <small>Versi 0.1.0</small>
+    </div>
+  </aside>
+
+  <main class="isi">
+    <!-- ── Beranda ─────────────────────────────────────────── -->
+    <section class="halaman aktif" id="halaman-beranda">
+      <h1>Beranda</h1>
+      <p class="subjudul">Sinkronkan data Dapodik dan ARKAS ke MySchool dari satu tempat.</p>
+
+      <div class="kartu-baris">
+        <div class="kartu status" id="status-dapodik"></div>
+        <div class="kartu status" id="status-arkas"></div>
+      </div>
+
+      <div class="kartu aksi-utama">
+        <div>
+          <h2>Sinkron Sekarang</h2>
+          <p>Menjalankan sinkron Dapodik, lalu sinkron ARKAS, berurutan.</p>
+        </div>
+        <button class="tombol utama besar" id="tombol-sinkron-semua">Sinkron Sekarang</button>
+      </div>
+
+      <div class="kartu">
+        <h2>Riwayat Terakhir</h2>
+        <div id="riwayat"><p class="redup">Belum ada sinkron yang tercatat di aplikasi ini.</p></div>
+      </div>
+    </section>
+
+    <!-- ── Dapodik ─────────────────────────────────────────── -->
+    <section class="halaman" id="halaman-dapodik">
+      <h1>Dapodik</h1>
+      <p class="subjudul">Menarik data pokok dari Dapodik ke MySchool, dan mengirim nilai rapor ke Dapodik. Pastikan aplikasi Dapodik sedang berjalan di komputer ini.</p>
+
+      <div class="kartu">
+        <h2>Pekerjaan</h2>
+        <div class="tombol-baris">
+          <button class="tombol utama" data-dapodik="sinkron">Sinkron Data</button>
+          <button class="tombol" data-dapodik="kirim-nilai">Kirim Nilai Rapor</button>
+          <button class="tombol" data-dapodik="cek-nilai">Cek Nilai di Dapodik</button>
+          <button class="tombol" data-dapodik="tes">Tes Koneksi</button>
+          <button class="tombol halus" data-dapodik="tarik">Tarik Data Saja</button>
+        </div>
+        <label class="centang"><input type="checkbox" id="dapodik-kering"> Simulasi saja (tidak menyimpan apa pun)</label>
+        <label class="isian">
+          <span>Saringan rombel untuk Kirim Nilai (kosongkan untuk semua rombel)</span>
+          <input type="text" id="dapodik-rombel" placeholder="mis. Kelas 5">
+        </label>
+      </div>
+
+      <div class="kartu keterangan">
+        <h2>Cara kerja</h2>
+        <ul>
+          <li><strong>Sinkron Data</strong> mengambil sekolah, GTK, siswa, rombel, dan pembelajaran dari Dapodik lalu menerapkannya ke MySchool. Siswa dan rombel yang belum cocok tidak dibuat otomatis; mereka menunggu dipasangkan operator di MySchool.</li>
+          <li><strong>Kirim Nilai Rapor</strong> mengirim nilai final dari MySchool ke Dapodik. Mengirim ulang menimpa nilai lama, tidak menggandakan.</li>
+          <li>Perbaikan data di Dapodik harus disinkron dulu ke MySchool sebelum kirim nilai.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ── ARKAS ───────────────────────────────────────────── -->
+    <section class="halaman" id="halaman-arkas">
+      <h1>ARKAS</h1>
+      <p class="subjudul">Mengirim data ARKAS (kertas kerja, BKU, referensi) ke Kelola BOS di MySchool. Database ARKAS hanya dibaca, tidak pernah diubah.</p>
+
+      <div class="kartu">
+        <h2>Sinkron ARKAS</h2>
+        <label class="isian">
+          <span>Berkas database ARKAS</span>
+          <span class="isian-baris">
+            <input type="text" id="arkas-db" readonly placeholder="Belum dipilih">
+            <button class="tombol" id="arkas-pilih-db" type="button">Pilih…</button>
+          </span>
+        </label>
+        <label class="isian">
+          <span>Kata sandi database ARKAS</span>
+          <input type="password" id="arkas-sandi" placeholder="Diketik setiap kali, tidak disimpan" autocomplete="off">
+        </label>
+        <label class="centang"><input type="checkbox" id="arkas-penuh"> Sinkron penuh (kirim ulang semua tabel; bawaan hanya yang berubah)</label>
+        <div class="tombol-baris">
+          <button class="tombol utama besar" id="tombol-arkas">Mulai Sinkron ARKAS</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Pengaturan ──────────────────────────────────────── -->
+    <section class="halaman" id="halaman-pengaturan">
+      <h1>Pengaturan</h1>
+      <p class="subjudul">Diisi sekali saja. Token tersimpan terenkripsi di komputer ini dan tidak ditampilkan lagi sesudah disimpan; kosongkan isian token bila tidak ingin menggantinya.</p>
+
+      <div class="kartu">
+        <h2>MySchool Tujuan</h2>
+        <div class="pilihan-tujuan" role="radiogroup" aria-label="Tujuan">
+          <label><input type="radio" name="tujuan" value="hosting"> Hosting</label>
+          <label><input type="radio" name="tujuan" value="lokal"> Lokal</label>
+        </div>
+        <label class="isian"><span>Alamat MySchool (Hosting)</span>
+          <input type="text" id="atur-url-hosting" placeholder="https://myschool.ozinsq.my.id"></label>
+        <label class="isian"><span>Token sekolah (Hosting) <em class="lencana" id="lencana-token-hosting"></em></span>
+          <input type="password" id="atur-token-hosting" placeholder="Kosongkan bila tidak diganti" autocomplete="off"></label>
+        <label class="centang kecil"><input type="checkbox" id="hapus-token-hosting"> Hapus token Hosting tersimpan</label>
+        <label class="isian"><span>Alamat MySchool (Lokal)</span>
+          <input type="text" id="atur-url-lokal" placeholder="http://127.0.0.1:8000"></label>
+        <label class="isian"><span>Token sekolah (Lokal) <em class="lencana" id="lencana-token-lokal"></em></span>
+          <input type="password" id="atur-token-lokal" placeholder="Kosongkan bila tidak diganti" autocomplete="off"></label>
+        <label class="centang kecil"><input type="checkbox" id="hapus-token-lokal"> Hapus token Lokal tersimpan</label>
+        <div class="tombol-baris"><button class="tombol" data-tes="myschool" type="button">Tes Koneksi MySchool</button></div>
+      </div>
+
+      <div class="kartu">
+        <h2>Dapodik</h2>
+        <div class="isi-dua">
+          <label class="isian"><span>Alamat komputer Dapodik</span>
+            <input type="text" id="atur-dapodik-host" placeholder="127.0.0.1"></label>
+          <label class="isian"><span>Port WebService</span>
+            <input type="text" id="atur-dapodik-port" placeholder="5774"></label>
+        </div>
+        <label class="isian"><span>Token WebService Dapodik <em class="lencana" id="lencana-token-dapodik"></em></span>
+          <input type="password" id="atur-token-dapodik" placeholder="Dari Dapodik: Pengaturan → WebService" autocomplete="off"></label>
+        <label class="centang kecil"><input type="checkbox" id="hapus-token-dapodik"> Hapus token Dapodik tersimpan</label>
+        <div class="isi-tiga">
+          <label class="isian"><span>NPSN</span><input type="text" id="atur-npsn"></label>
+          <label class="isian"><span>Semester Dapodik</span><input type="text" id="atur-semester" placeholder="mis. 20261"></label>
+          <label class="isian"><span>KKM Kognitif</span><input type="text" id="atur-kkm" placeholder="70"></label>
+        </div>
+        <div class="tombol-baris"><button class="tombol" data-tes="dapodik" type="button">Tes Koneksi Dapodik</button></div>
+      </div>
+
+      <div class="kartu">
+        <h2>ARKAS</h2>
+        <label class="isian"><span>Berkas database ARKAS</span>
+          <span class="isian-baris">
+            <input type="text" id="atur-db" placeholder="Biasanya %APPDATA%\Arkas\arkas.db">
+            <button class="tombol" id="atur-pilih-db" type="button">Pilih…</button>
+          </span></label>
+        <label class="centang"><input type="checkbox" id="atur-simpan-sandi"> Simpan kata sandi database (terenkripsi di komputer ini) <em class="lencana" id="lencana-sandi"></em></label>
+        <label class="isian"><span>Kata sandi database ARKAS (untuk disimpan)</span>
+          <input type="password" id="atur-sandi" placeholder="Kosongkan bila tidak diganti" autocomplete="off"></label>
+        <div class="tombol-baris"><button class="tombol" data-tes="arkas" type="button">Periksa Berkas ARKAS</button></div>
+      </div>
+
+      <div class="tombol-baris lengket">
+        <button class="tombol utama besar" id="tombol-simpan">Simpan Pengaturan</button>
+      </div>
+    </section>
+
+    <!-- ── Kemajuan sinkron ────────────────────────────────── -->
+    <section class="kemajuan" id="kemajuan" hidden>
+      <div class="kemajuan-kepala">
+        <span class="putar" id="kemajuan-putar" aria-hidden="true"></span>
+        <div>
+          <strong id="kemajuan-judul">Sinkron berjalan…</strong>
+          <div class="redup" id="kemajuan-langkah">Menyiapkan…</div>
+        </div>
+        <span class="redup" id="kemajuan-waktu"></span>
+      </div>
+      <div class="bilah"><div class="bilah-isi" id="bilah-isi"></div></div>
+      <div class="ringkasan" id="ringkasan" hidden></div>
+      <details class="catatan">
+        <summary>Catatan rinci</summary>
+        <pre id="catatan-isi"></pre>
+      </details>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<!-- Minta kata sandi ARKAS bila belum ada -->
+<div class="modal-latar" id="modal-sandi" hidden>
+  <div class="modal">
+    <h2>Kata Sandi ARKAS</h2>
+    <p class="redup">Sinkron ARKAS membutuhkan kata sandi database. Kata sandi ini hanya dipakai kali ini dan tidak disimpan.</p>
+    <label class="isian"><span>Kata sandi database ARKAS</span>
+      <input type="password" id="modal-sandi-isian" autocomplete="off"></label>
+    <div class="tombol-baris kanan">
+      <button class="tombol halus" id="modal-sandi-batal" type="button">Batal</button>
+      <button class="tombol utama" id="modal-sandi-lanjut" type="button">Lanjutkan</button>
+    </div>
+  </div>
+</div>
+
+<script src="main.js"></script>
+</body>
+</html>
