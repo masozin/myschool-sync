@@ -232,7 +232,7 @@ fn dpapi(data: &[u8], lindungi: bool) -> Result<Vec<u8>, String> {
         std::slice::from_raw_parts(keluar.pbData, keluar.cbData as usize).to_vec()
     };
     unsafe {
-        let _ = LocalFree(Some(HLOCAL(keluar.pbData as *mut std::ffi::c_void)));
+        let _ = LocalFree(HLOCAL(keluar.pbData as *mut std::ffi::c_void));
     }
     Ok(isi)
 }
@@ -660,7 +660,7 @@ fn siapkan_jalankan(
     let tujuan = s.tujuan_aktif();
     let token_myschool = buka_teks(&tujuan.token)?;
 
-    let (program, mut argumen, env): (String, Vec<String>, Vec<(String, String)>) =
+    let (program, argumen, env): (String, Vec<String>, Vec<(String, String)>) =
         match jenis {
             "arkas" => {
                 if s.db_path.is_empty() {
