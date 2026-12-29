@@ -57,13 +57,16 @@ jobs:
           # Samakan versi di konfigurasi aplikasi dan tampilan,
           # supaya nama berkas pemasang dan tulisan versi di
           # aplikasi mengikuti nomor pembangunan ini.
+          # Tulis balik tanpa baris baru tambahan memakai
+          # WriteAllText, karena parameter tanpa baris baru
+          # pada Set-Content tidak ada di PowerShell 5.1.
           $conf = Get-Content -Raw src-tauri/tauri.conf.json
           $conf = $conf -replace '"version":\s*"[^"]+"', "`"version`": `"$versi`""
-          Set-Content -NoNewline src-tauri/tauri.conf.json $conf
+          [IO.File]::WriteAllText((Join-Path $PWD.Path "src-tauri/tauri.conf.json"), $conf)
 
           $tampilan = Get-Content -Raw src/index.html
           $tampilan = $tampilan -replace 'Versi [0-9]+\.[0-9]+\.[0-9]+', "Versi $versi"
-          Set-Content -NoNewline src/index.html $tampilan
+          [IO.File]::WriteAllText((Join-Path $PWD.Path "src/index.html"), $tampilan)
 
       - name: Siapkan Python 3.11 (mesin sinkron)
         uses: actions/setup-python@v5
