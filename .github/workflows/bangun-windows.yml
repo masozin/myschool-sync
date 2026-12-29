@@ -105,23 +105,36 @@ jobs:
             ]
           )
           "@
-          New-Item -ItemType Directory -Force build-agen | Out-Null
-          [IO.File]::WriteAllText((Join-Path $PWD.Path 'build-agen/versi-agen.txt'), $isiVersi)
+          # Semua jalur untuk PyInstaller dibuat penuh (absolut).
+          # Jalur relatif berkas versi dibaca PyInstaller dari
+          # folder specpath, sehingga build-agen/versi-agen.txt
+          # berubah menjadi build-agen/build-agen/versi-agen.txt
+          # dan tidak ditemukan. Jalur lain di langkah ini
+          # disamakan supaya tidak ada yang bergeser diam-diam.
+          $folderBuild = Join-Path $PWD.Path 'build-agen'
+          $folderDist = Join-Path $PWD.Path 'dist-agen'
+          $berkasVersi = Join-Path $folderBuild 'versi-agen.txt'
+          $berkasAgen = Join-Path $folderDist 'sinkron-agen.exe'
+          $skripAgen = Join-Path $PWD.Path 'agen/agen_main.py'
+          $folderBinaries = Join-Path $PWD.Path 'src-tauri/binaries'
+          $berkasPendamping = Join-Path $folderBinaries 'sinkron-agen-x86_64-pc-windows-msvc.exe'
+          New-Item -ItemType Directory -Force $folderBuild | Out-Null
+          [IO.File]::WriteAllText($berkasVersi, $isiVersi)
 
-          py -3.11 -m PyInstaller --onefile --console --name sinkron-agen --version-file build-agen/versi-agen.txt --distpath dist-agen --workpath build-agen --specpath build-agen agen/agen_main.py
-          if (-not (Test-Path dist-agen/sinkron-agen.exe)) {
+          py -3.11 -m PyInstaller --onefile --console --name sinkron-agen --version-file $berkasVersi --distpath $folderDist --workpath $folderBuild --specpath $folderBuild $skripAgen
+          if (-not (Test-Path $berkasAgen)) {
             throw 'Mesin sinkron dist-agen/sinkron-agen.exe tidak terbentuk.'
           }
           # Mesin sinkron harus benar-benar bisa jalan; tanpa
           # argumen ia menjawab petunjuk pemakaian.
-          $jawaban = & dist-agen/sinkron-agen.exe 2>&1 | Out-String
+          $jawaban = & $berkasAgen 2>&1 | Out-String
           Write-Host $jawaban
           if ($jawaban -notmatch 'Pemakaian: sinkron-agen') {
             throw 'Mesin sinkron tidak menjawab petunjuk pemakaian.'
           }
-          New-Item -ItemType Directory -Force src-tauri/binaries | Out-Null
-          Copy-Item dist-agen/sinkron-agen.exe src-tauri/binaries/sinkron-agen-x86_64-pc-windows-msvc.exe -Force
-          if (-not (Test-Path src-tauri/binaries/sinkron-agen-x86_64-pc-windows-msvc.exe)) {
+          New-Item -ItemType Directory -Force $folderBinaries | Out-Null
+          Copy-Item $berkasAgen $berkasPendamping -Force
+          if (-not (Test-Path $berkasPendamping)) {
             throw 'Mesin sinkron gagal disalin ke src-tauri/binaries.'
           }
 
